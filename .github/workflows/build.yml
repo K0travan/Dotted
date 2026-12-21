@@ -1,0 +1,123 @@
+name: Build Dotted APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Locate Android SDK tools
+        id: sdk
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          PLATFORM=$(ls -d "$SDK_ROOT"/platforms/android-* 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$PLATFORM" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" > /dev/null
+            PLATFORM="$SDK_ROOT/platforms/android-34"
+          fi
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$BUILD_TOOLS" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" > /dev/null
+            BUILD_TOOLS="$SDK_ROOT/build-tools/34.0.0"
+          fi
+          echo "platform_jar=$PLATFORM/android.jar" >> "$GITHUB_OUTPUT"
+          echo "build_tools=$BUILD_TOOLS" >> "$GITHUB_OUTPUT"
+
+      - name: Build & sign dotted.apk
+        env:
+          DOTTED_KEYSTORE_BASE64: ${{ secrets.DOTTED_KEYSTORE_BASE64 }}
+          DOTTED_KEYSTORE_PASSWORD: ${{ secrets.DOTTED_KEYSTORE_PASSWORD }}
+          DOTTED_KEY_ALIAS: ${{ secrets.DOTTED_KEY_ALIAS }}
+          DOTTED_KEY_PASSWORD: ${{ secrets.DOTTED_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ANDROID_JAR="${{ steps.sdk.outputs.platform_jar }}"
+          BT="${{ steps.sdk.outputs.build_tools }}"
+          OUT="build"
+          rm -rf "$OUT"
+          mkdir -p "$OUT/gen" "$OUT/obj" "$OUT/dex" "$OUT/res_zip" "$OUT/apk"
+
+          echo "1. Compiling resources..."
+          "$BT/aapt2" compile --dir res -o "$OUT/res_zip/compiled.zip"
+
+          echo "2. Linking resources & assets & generating R.java..."
+          "$BT/aapt2" link \
+            -I "$ANDROID_JAR" \
+            --manifest AndroidManifest.xml \
+            -A assets \
+            --java "$OUT/gen" \
+            --min-sdk-version 28 \
+            --target-sdk-version 34 \
+            -o "$OUT/apk/unsigned.apk" \
+            "$OUT/res_zip/compiled.zip"
+
+          echo "3. Compiling Java sources..."
+          find src "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
+          javac --release 11 \
+            -cp "$ANDROID_JAR" \
+            -d "$OUT/obj" \
+            -Xlint:deprecation \
+            @"$OUT/sources.txt"
+
+          echo "4. Converting bytecode to DEX..."
+          find "$OUT/obj" -name "*.class" > "$OUT/classes.txt"
+          xargs -d '\n' "$BT/d8" --release --min-api 28 --lib "$ANDROID_JAR" --output "$OUT/dex" < "$OUT/classes.txt"
+
+          echo "5. Packaging classes.dex into APK..."
+          cp "$OUT/apk/unsigned.apk" "$OUT/apk/with_dex.apk"
+          (cd "$OUT/dex" && zip -u "../apk/with_dex.apk" classes.dex)
+
+          echo "6. Zipaligning..."
+          "$BT/zipalign" -f -p 4 "$OUT/apk/with_dex.apk" "$OUT/apk/aligned.apk"
+
+          echo "7. Restoring signing keystore..."
+          export DOTTED_KEYSTORE_PASSWORD="${DOTTED_KEYSTORE_PASSWORD:-dotteddebug}"
+          export DOTTED_KEY_PASSWORD="${DOTTED_KEY_PASSWORD:-dotteddebug}"
+          export DOTTED_KEY_ALIAS="${DOTTED_KEY_ALIAS:-dotted}"
+          if [ -n "${DOTTED_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$DOTTED_KEYSTORE_BASE64" | base64 -d > "$OUT/dotted.keystore"
+          else
+            echo "No DOTTED_KEYSTORE_BASE64 secret; generating an ephemeral debug keystore."
+            keytool -genkeypair \
+              -keystore "$OUT/dotted.keystore" \
+              -alias "$DOTTED_KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$DOTTED_KEYSTORE_PASSWORD" \
+              -keypass "$DOTTED_KEY_PASSWORD" \
+              -dname "CN=Dotted, O=Minimal, C=US" > /dev/null 2>&1
+          fi
+
+          echo "8. Signing dotted.apk..."
+          "$BT/apksigner" sign \
+            --ks "$OUT/dotted.keystore" \
+            --ks-key-alias "$DOTTED_KEY_ALIAS" \
+            --ks-pass "env:DOTTED_KEYSTORE_PASSWORD" \
+            --key-pass "env:DOTTED_KEY_PASSWORD" \
+            --out "$OUT/dotted.apk" \
+            "$OUT/apk/aligned.apk"
+
+          rm -f "$OUT/dotted.keystore"
+
+          echo "9. Verifying signature..."
+          "$BT/apksigner" verify --print-certs "$OUT/dotted.apk"
+          ls -lh "$OUT/dotted.apk"
+
+      - name: Upload dotted APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotted-apk
+          path: build/dotted.apk
+          retention-days: 30

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dotted</string>
+    <string name="service_label">Dotted Access Dots</string>
+    <string name="service_description">Shows a small coloured dot at the top of the screen when the camera, microphone, screen recording or location is in use. Dotted does not read, store or share anything on your screen.</string>
+</resources>
