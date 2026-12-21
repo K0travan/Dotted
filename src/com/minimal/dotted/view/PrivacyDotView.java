@@ -8,6 +8,8 @@ import android.graphics.Paint;
 import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
 
+import com.minimal.dotted.Prefs;
+
 /**
  * The access dot itself: a small filled circle that cross-fades between the
  * privacy colours and breathes gently while active.
@@ -19,18 +21,19 @@ public class PrivacyDotView extends View {
     public static final int STATE_REC = 3;
     public static final int STATE_LOC = 4;
 
-    public static final int COLOR_MIC = 0xFFFF9F0A; // orange
-    public static final int COLOR_CAM = 0xFF30D158; // green
-    public static final int COLOR_REC = 0xFFFF453A; // red
-    public static final int COLOR_LOC = 0xFF0A84FF; // blue
-
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final ArgbEvaluator argb = new ArgbEvaluator();
     private final float density;
-    private final int[] palette = {0, COLOR_MIC, COLOR_CAM, COLOR_REC, COLOR_LOC};
+    private final int[] palette = {
+            STATE_OFF,
+            Prefs.DEFAULT_COLORS[0],
+            Prefs.DEFAULT_COLORS[1],
+            Prefs.DEFAULT_COLORS[2],
+            Prefs.DEFAULT_COLORS[3]
+    };
 
     private int state = STATE_OFF;
-    private int currentColor = COLOR_CAM;
+    private int currentColor = Prefs.DEFAULT_COLORS[1];
     private boolean animationsEnabled = true;
     private float dotRadiusDp = 4.4f;
     private float breathAlpha = 1f;

@@ -151,7 +151,7 @@ public class DottedService extends AccessibilityService {
         dotView.setDotRadiusDp(prefs.dotSizeDp / 2f);
         for (int i = 0; i < 4; i++) {
             int state = i + 1; // MIC..LOC
-            dotView.setStateColor(state, Prefs.resolvedColor(prefs.baseColors, prefs.tints, i));
+            dotView.setStateColor(state, prefs.resolvedColor(i));
         }
     }
 

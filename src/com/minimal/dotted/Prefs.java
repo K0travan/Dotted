@@ -89,7 +89,7 @@ public final class Prefs {
     }
 
     /** Resolved display colour for state index 0..3 (mic, camera, screen, location). */
-    public static int resolvedColor(int[] baseColors, float[] tints, int index) {
+    public int resolvedColor(int index) {
         return resolveColor(baseColors[index], tints[index]);
     }
 }

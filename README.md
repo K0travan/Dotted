@@ -4,20 +4,20 @@ A tiny, Apple-inspired Android app that shows a single coloured access dot over 
 
 ## Default colours
 
-- **Orange** — Microphone is recording audio
-- **Green** — Camera is in use
-- **Red** — Screen is being recorded or cast
-- **Blue** — Location / GPS is actively in use
+- **Orange**: Microphone is recording audio
+- **Green**: Camera is in use
+- **Red**: Screen is being recorded or cast
+- **Blue**: Location / GPS is actively in use
 
 Only one dot appears at a time, in priority order: camera → microphone → screen recording → location.
 
 ## Features
 
-- **Preview buttons** — four small dot buttons under the legend show each light (mic, camera, screen, location) on the real overlay for 3 seconds, using your current colour, size and position.
-- **Custom colours** — tap any dot colour to mix RGB sliders, with a tint slider underneath (lower = pastel, higher = vivid).
-- **Position & size** — move the dot along the horizontal and vertical axes and resize it from 4 dp to 18 dp, with a live preview in the legend.
-- **Smooth animations** — spring scale/fade in, soft ease-out on exit, cross-fading colours and a gentle breathing pulse.
-- **Keep running** — battery optimization exemption prompt, OEM autostart / background settings shortcut (Xiaomi/HyperOS, Oppo/ColorOS, Vivo, Samsung, Motorola), App Info shortcut and per-brand instructions.
+- **Preview buttons**: four small dot buttons under the legend show each light (mic, camera, screen, location) on the real overlay for 3 seconds, using your current colour, size and position.
+- **Custom colours**: tap any dot colour to mix RGB sliders, with a tint slider underneath (lower = pastel, higher = vivid).
+- **Position & size**: move the dot along the horizontal and vertical axes and resize it from 4 dp to 18 dp, with a live preview in the legend.
+- **Smooth animations**: spring scale/fade in, soft ease-out on exit, cross-fading colours and a gentle breathing pulse.
+- **Keep running**: battery optimization exemption prompt, OEM autostart / background settings shortcut (Xiaomi/HyperOS, Oppo/ColorOS, Vivo, Samsung, Motorola), App Info shortcut and per-brand instructions.
 
 ## Permissions
 

@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         applyThemePalette();
         applySystemBars();
         setContentView(buildHomePage());
-        refreshLegendDots();
+        refreshColorViews();
         refreshAppearanceReset();
     }
 
@@ -198,8 +198,7 @@ public class MainActivity extends Activity {
 
         // ===== Master switch =====
         LinearLayout toggleCard = makeCard();
-        masterSwitch = new IosSwitch(this, prefs.enabled, cGreen, cSwitchOff);
-        masterSwitch.setOnToggle(on -> {
+        masterSwitch = new IosSwitch(this, prefs.enabled, cGreen, cSwitchOff, on -> {
             prefs.enabled = on;
             Prefs.setEnabled(this, on);
             updatePermissionStatus();
@@ -230,7 +229,7 @@ public class MainActivity extends Activity {
         locStatus = makeText("Off", 12, cSub, true);
         permsCard.addView(makeActionRow(
                 "Precise Location",
-                "Optional — shows when GPS is in use",
+                "Optional: shows when GPS is in use",
                 locStatus,
                 v -> onLocationRow()));
 
@@ -242,13 +241,13 @@ public class MainActivity extends Activity {
         addSectionLabel(root, "WHAT THE COLOURS MEAN");
 
         LinearLayout legendCard = makeCard();
-        addLegendRow(legendCard, 0, "Orange — Microphone", "An app is recording audio.");
+        addLegendRow(legendCard, 0, "Orange: Microphone", "An app is recording audio.");
         addDivider(legendCard);
-        addLegendRow(legendCard, 1, "Green — Camera", "An app is using the camera.");
+        addLegendRow(legendCard, 1, "Green: Camera", "An app is using the camera.");
         addDivider(legendCard);
-        addLegendRow(legendCard, 2, "Red — Screen Recording", "Your screen is being recorded or cast.");
+        addLegendRow(legendCard, 2, "Red: Screen Recording", "Your screen is being recorded or cast.");
         addDivider(legendCard);
-        addLegendRow(legendCard, 3, "Blue — Location", "An app is actively using GPS.");
+        addLegendRow(legendCard, 3, "Blue: Location", "An app is actively using GPS.");
         addDivider(legendCard);
         legendCard.addView(makePreviewButtonRow());
         root.addView(legendCard);
@@ -268,7 +267,7 @@ public class MainActivity extends Activity {
         }
         root.addView(colorCard);
 
-        addFooter(root, "Tap a colour to mix your own RGB values. The tint slider below the colour controls saturation — lower is pastel, higher is vivid.");
+        addFooter(root, "Tap a colour to mix your own RGB values. The tint slider below the colour controls saturation: lower is pastel, higher is vivid.");
 
         // ===== Position & size =====
         addSectionLabel(root, "POSITION & SIZE");
@@ -304,7 +303,7 @@ public class MainActivity extends Activity {
                     prefs.dotSizeDp = (float) v;
                     Prefs.sp(this).edit().putFloat(Prefs.KEY_DOT_SIZE_DP, prefs.dotSizeDp).apply();
                     Prefs.notifyChanged(this);
-                    refreshLegendDots();
+                    refreshColorViews();
                     refreshAppearanceReset();
                 });
 
@@ -326,7 +325,7 @@ public class MainActivity extends Activity {
 
         root.addView(appearanceCard);
 
-        addFooter(root, "Offsets are measured from the dot's default spot — beside the camera cutout, or the top-right corner when there is no cutout.");
+        addFooter(root, "Offsets are measured from the dot's default spot: beside the camera cutout, or the top-right corner when there is no cutout.");
 
         // ===== Keep alive =====
         String brand = detectOemBrand();
@@ -463,7 +462,7 @@ public class MainActivity extends Activity {
         PrivacyDotView dot = new PrivacyDotView(this);
         dot.setAnimationsEnabled(false);
         dot.setDotRadiusDp(Math.max(2f, prefs.dotSizeDp / 2f));
-        dot.setStateColor(state, Prefs.resolvedColor(prefs.baseColors, prefs.tints, index));
+        dot.setStateColor(state, prefs.resolvedColor(index));
         dot.setPrivacyState(state);
         legendDots[index] = dot;
         LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(26), dp(26));
@@ -500,7 +499,7 @@ public class MainActivity extends Activity {
             PrivacyDotView dot = new PrivacyDotView(this);
             dot.setAnimationsEnabled(false);
             dot.setDotRadiusDp(4f);
-            dot.setStateColor(state, Prefs.resolvedColor(prefs.baseColors, prefs.tints, i));
+            dot.setStateColor(state, prefs.resolvedColor(i));
             dot.setPrivacyState(state);
             previewDots[i] = dot;
             LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(16), dp(16));
@@ -544,7 +543,7 @@ public class MainActivity extends Activity {
         PrivacyDotView swatch = new PrivacyDotView(this);
         swatch.setAnimationsEnabled(false);
         swatch.setDotRadiusDp(5.5f);
-        swatch.setStateColor(state, Prefs.resolvedColor(prefs.baseColors, prefs.tints, index));
+        swatch.setStateColor(state, prefs.resolvedColor(index));
         swatch.setPrivacyState(state);
         colorDots[index] = swatch;
         LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(dp(26), dp(26));
@@ -602,9 +601,9 @@ public class MainActivity extends Activity {
         row.addView(slider, slp);
 
         SliderRow sr = new SliderRow(slider, valueView, format);
-        slider.setListener((s, value, fromUser) -> {
+        slider.setListener(value -> {
             sr.valueView.setText(sr.format.format(value));
-            if (fromUser && onChange != null) onChange.onChanged(value);
+            onChange.onChanged(value);
         });
 
         parent.addView(row);
@@ -628,11 +627,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void refreshLegendDots() {
+    private void refreshColorViews() {
         float radius = Math.max(2f, prefs.dotSizeDp / 2f);
         for (int i = 0; i < 4; i++) {
             int state = i + 1;
-            int resolved = Prefs.resolvedColor(prefs.baseColors, prefs.tints, i);
+            int resolved = prefs.resolvedColor(i);
             if (legendDots[i] != null) {
                 legendDots[i].setDotRadiusDp(radius);
                 legendDots[i].setStateColor(state, resolved);
@@ -674,7 +673,7 @@ public class MainActivity extends Activity {
         if (offsetYRow != null) offsetYRow.setValue(Prefs.DEFAULT_OFFSET_Y);
         if (dotSizeRow != null) dotSizeRow.setValue(Math.round(Prefs.DEFAULT_DOT_SIZE_DP));
         Prefs.notifyChanged(this);
-        refreshLegendDots();
+        refreshColorViews();
         refreshAppearanceReset();
     }
 
@@ -722,7 +721,7 @@ public class MainActivity extends Activity {
                     .putFloat(Prefs.KEY_DOT_TINT_PREFIX + Prefs.COLOR_NAMES[index], tint)
                     .apply();
             Prefs.notifyChanged(MainActivity.this);
-            refreshLegendDots();
+            refreshColorViews();
         };
 
         final SliderRow[] sliders = new SliderRow[4];
@@ -1018,7 +1017,7 @@ public class MainActivity extends Activity {
         if (offsetXRow != null) offsetXRow.setValue(prefs.offsetX);
         if (offsetYRow != null) offsetYRow.setValue(prefs.offsetY);
         if (dotSizeRow != null) dotSizeRow.setValue(Math.round(prefs.dotSizeDp));
-        refreshLegendDots();
+        refreshColorViews();
         refreshAppearanceReset();
         updatePermissionStatus();
         // Let the service pick up permission / keep-alive changes made in system settings.
@@ -1065,10 +1064,6 @@ public class MainActivity extends Activity {
         String format(int value);
     }
 
-    private interface SliderListener {
-        void onProgressChanged(IosSlider slider, int value, boolean fromUser);
-    }
-
     /** iOS-style toggle switch with a spring thumb. */
     private static final class IosSwitch extends View {
         private boolean checked;
@@ -1079,23 +1074,20 @@ public class MainActivity extends Activity {
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF trackRect = new RectF();
         private final ArgbEvaluator argb = new ArgbEvaluator();
-        private BoolCallback cb;
+        private final BoolCallback cb;
         private ValueAnimator anim;
 
-        IosSwitch(Context ctx, boolean initial, int onColor, int offColor) {
+        IosSwitch(Context ctx, boolean initial, int onColor, int offColor, BoolCallback cb) {
             super(ctx);
             this.checked = initial;
             this.progress = initial ? 1f : 0f;
             this.onColor = onColor;
             this.offColor = offColor;
+            this.cb = cb;
             setLayerType(LAYER_TYPE_SOFTWARE, null);
             thumbPaint.setColor(Color.WHITE);
             thumbPaint.setShadowLayer(4f, 0f, 1.5f, 0x33000000);
             setOnClickListener(v -> toggle());
-        }
-
-        void setOnToggle(BoolCallback cb) {
-            this.cb = cb;
         }
 
         void setChecked(boolean value) {
@@ -1116,7 +1108,7 @@ public class MainActivity extends Activity {
                 invalidate();
             });
             anim.start();
-            if (cb != null) cb.onChanged(checked);
+            cb.onChanged(checked);
         }
 
         @Override
@@ -1146,7 +1138,7 @@ public class MainActivity extends Activity {
         private final int activeColor;
         private final int inactiveColor;
         private final float density;
-        private SliderListener listener;
+        private IntCallback listener;
         private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1166,7 +1158,7 @@ public class MainActivity extends Activity {
             thumbPaint.setShadowLayer(3.5f * density, 0f, 1.2f * density, 0x38000000);
         }
 
-        void setListener(SliderListener listener) {
+        void setListener(IntCallback listener) {
             this.listener = listener;
         }
 
@@ -1230,7 +1222,7 @@ public class MainActivity extends Activity {
             if (newValue != value) {
                 value = newValue;
                 invalidate();
-                if (listener != null) listener.onProgressChanged(this, value, true);
+                if (listener != null) listener.onChanged(value);
             }
         }
 
@@ -1297,11 +1289,11 @@ public class MainActivity extends Activity {
             canvas.drawRoundRect(new RectF(inset, inset, w - inset, h - inset), r, r, paint);
 
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(PrivacyDotView.COLOR_MIC);
+            paint.setColor(Prefs.DEFAULT_COLORS[0]);
             canvas.drawCircle(w * 0.34f, h * 0.38f, w * 0.085f, paint);
-            paint.setColor(PrivacyDotView.COLOR_CAM);
+            paint.setColor(Prefs.DEFAULT_COLORS[1]);
             canvas.drawCircle(w * 0.66f, h * 0.38f, w * 0.085f, paint);
-            paint.setColor(PrivacyDotView.COLOR_LOC);
+            paint.setColor(Prefs.DEFAULT_COLORS[3]);
             canvas.drawCircle(w * 0.50f, h * 0.67f, w * 0.085f, paint);
         }
     }
