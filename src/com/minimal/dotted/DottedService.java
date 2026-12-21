@@ -18,7 +18,6 @@ import android.media.AudioRecordingConfiguration;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
@@ -55,8 +54,11 @@ public class DottedService extends AccessibilityService {
     private FrameLayout overlay;
     private WindowManager.LayoutParams overlayParams;
     private PrivacyDotView dotView;
+    private boolean overlayAttached = false;
 
     private Prefs prefs;
+    private int lastOffsetX = Prefs.DEFAULT_OFFSET_X;
+    private int lastOffsetY = Prefs.DEFAULT_OFFSET_Y;
 
     private CameraManager cameraManager;
     private AudioManager audioManager;
@@ -82,6 +84,8 @@ public class DottedService extends AccessibilityService {
         isRunning = true;
         tornDown = false;
         prefs = Prefs.load(this);
+        lastOffsetX = prefs.offsetX;
+        lastOffsetY = prefs.offsetY;
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         cameraManager = (CameraManager) getSystemService(CAMERA_SERVICE);
@@ -91,9 +95,10 @@ public class DottedService extends AccessibilityService {
 
         registerSettingsReceiver();
         createOverlay();
+        applyAppearanceToDot();
         registerSensors();
         readInitialStates();
-        updateDot(true);
+        updateDot();
     }
 
     private void registerSettingsReceiver() {
@@ -101,9 +106,7 @@ public class DottedService extends AccessibilityService {
         settingsReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                prefs = Prefs.load(DottedService.this);
-                ensureGnssCallback();
-                updateDot(true);
+                onSettingsChanged();
             }
         };
         IntentFilter filter = new IntentFilter(Prefs.ACTION_SETTINGS_CHANGED);
@@ -111,6 +114,28 @@ public class DottedService extends AccessibilityService {
             registerReceiver(settingsReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(settingsReceiver, filter);
+        }
+    }
+
+    private void onSettingsChanged() {
+        prefs = Prefs.load(DottedService.this);
+        ensureGnssCallback();
+        applyAppearanceToDot();
+
+        boolean moved = prefs.offsetX != lastOffsetX || prefs.offsetY != lastOffsetY;
+        lastOffsetX = prefs.offsetX;
+        lastOffsetY = prefs.offsetY;
+        if (moved) positionOverlay();
+
+        updateDot();
+    }
+
+    private void applyAppearanceToDot() {
+        if (dotView == null || prefs == null) return;
+        dotView.setDotRadiusDp(prefs.dotSizeDp / 2f);
+        for (int i = 0; i < 4; i++) {
+            int state = i + 1; // MIC..LOC
+            dotView.setStateColor(state, Prefs.resolvedColor(prefs.baseColors, prefs.tints, i));
         }
     }
 
@@ -122,7 +147,7 @@ public class DottedService extends AccessibilityService {
                     public void onCameraUnavailable(String cameraId) {
                         mainHandler.post(() -> {
                             activeCameras.add(cameraId);
-                            updateDot(false);
+                            updateDot();
                         });
                     }
 
@@ -130,7 +155,7 @@ public class DottedService extends AccessibilityService {
                     public void onCameraAvailable(String cameraId) {
                         mainHandler.post(() -> {
                             activeCameras.remove(cameraId);
-                            updateDot(false);
+                            updateDot();
                         });
                     }
                 };
@@ -147,7 +172,7 @@ public class DottedService extends AccessibilityService {
                         boolean active = configs != null && !configs.isEmpty();
                         mainHandler.post(() -> {
                             micActive = active;
-                            updateDot(false);
+                            updateDot();
                         });
                     }
                 };
@@ -162,13 +187,13 @@ public class DottedService extends AccessibilityService {
                     @Override
                     public void onDisplayAdded(int displayId) {
                         screenRecording = readScreenRecordingActive();
-                        updateDot(false);
+                        updateDot();
                     }
 
                     @Override
                     public void onDisplayRemoved(int displayId) {
                         screenRecording = readScreenRecordingActive();
-                        updateDot(false);
+                        updateDot();
                     }
 
                     @Override
@@ -176,7 +201,7 @@ public class DottedService extends AccessibilityService {
                         boolean active = readScreenRecordingActive();
                         if (active != screenRecording) {
                             screenRecording = active;
-                            updateDot(false);
+                            updateDot();
                         }
                     }
                 };
@@ -200,7 +225,7 @@ public class DottedService extends AccessibilityService {
                 public void onStarted() {
                     mainHandler.post(() -> {
                         gnssActive = true;
-                        updateDot(false);
+                        updateDot();
                     });
                 }
 
@@ -208,7 +233,7 @@ public class DottedService extends AccessibilityService {
                 public void onStopped() {
                     mainHandler.post(() -> {
                         gnssActive = false;
-                        updateDot(false);
+                        updateDot();
                     });
                 }
             };
@@ -257,49 +282,45 @@ public class DottedService extends AccessibilityService {
         return PrivacyDotView.STATE_OFF;
     }
 
-    private void updateDot(boolean immediate) {
+    /** Smooth spring-in / soft fade-out transitions for the dot. */
+    private void updateDot() {
         int next = computeState();
-        if (next == dotState && !immediate) return;
+        if (next == dotState) return;
         dotState = next;
         if (dotView == null) return;
 
         dotView.setPrivacyState(next);
-        dotView.animate().cancel();
 
         if (next != PrivacyDotView.STATE_OFF) {
+            dotView.animate().cancel();
             if (dotView.getVisibility() != View.VISIBLE) {
                 dotView.setVisibility(View.VISIBLE);
                 dotView.setAlpha(0f);
-                dotView.setScaleX(0.35f);
-                dotView.setScaleY(0.35f);
+                dotView.setScaleX(0.6f);
+                dotView.setScaleY(0.6f);
             }
-            if (immediate) {
-                dotView.setAlpha(1f);
-                dotView.setScaleX(1f);
-                dotView.setScaleY(1f);
-            } else {
-                dotView.animate()
-                        .alpha(1f).scaleX(1f).scaleY(1f)
-                        .setDuration(380)
-                        .setInterpolator(SpringEase.SPRING)
-                        .start();
-            }
+            // Glide in from hidden / mid-fade-out; if already visible only ensure full size.
+            dotView.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(460)
+                    .setInterpolator(SpringEase.SPRING)
+                    .start();
         } else if (dotView.getVisibility() == View.VISIBLE) {
-            if (immediate) {
-                dotView.setAlpha(0f);
-                dotView.setVisibility(View.GONE);
-            } else {
-                dotView.animate()
-                        .alpha(0f).scaleX(0.35f).scaleY(0.35f)
-                        .setDuration(220)
-                        .setInterpolator(SpringEase.SMOOTH)
-                        .withEndAction(() -> {
-                            if (dotState == PrivacyDotView.STATE_OFF) {
-                                dotView.setVisibility(View.GONE);
-                            }
-                        })
-                        .start();
-            }
+            dotView.animate().cancel();
+            dotView.animate()
+                    .alpha(0f)
+                    .scaleX(0.6f)
+                    .scaleY(0.6f)
+                    .setDuration(280)
+                    .setInterpolator(SpringEase.SMOOTH)
+                    .withEndAction(() -> {
+                        if (dotState == PrivacyDotView.STATE_OFF && dotView != null) {
+                            dotView.setVisibility(View.GONE);
+                        }
+                    })
+                    .start();
         }
     }
 
@@ -312,11 +333,11 @@ public class DottedService extends AccessibilityService {
 
         dotView = new PrivacyDotView(this);
         dotView.setVisibility(View.GONE);
-        overlay.addView(dotView, new FrameLayout.LayoutParams(dp(20), dp(20)));
+        overlay.addView(dotView, new FrameLayout.LayoutParams(dp(24), dp(24)));
 
         overlayParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
-                overlayHeightPx(),
+                Math.max(dp(26), statusBarHeightPx()),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -333,46 +354,55 @@ public class DottedService extends AccessibilityService {
         positionOverlay();
         try {
             windowManager.addView(overlay, overlayParams);
+            overlayAttached = true;
         } catch (Exception ignored) {
         }
     }
 
     private void positionOverlay() {
-        if (overlay == null || overlayParams == null || dotView == null) return;
+        if (overlay == null || overlayParams == null || dotView == null || prefs == null) return;
 
+        float density = getResources().getDisplayMetrics().density;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int dotSize = dp(20);
-        int height = overlayHeightPx();
+        int box = dp(24);
+        int barH = Math.max(dp(26), statusBarHeightPx());
         Rect cutout = readCutoutBounds();
 
-        int left;
-        int centerY;
+        int baseHeight = barH;
+        int baseLeft;
+        int baseCenterY;
         if (cutout != null) {
-            left = cutout.right + dp(3);
-            centerY = (cutout.top + cutout.bottom) / 2;
-            height = Math.max(height, cutout.bottom + dp(6));
+            baseLeft = cutout.right + dp(3);
+            baseCenterY = (cutout.top + cutout.bottom) / 2;
+            baseHeight = Math.max(baseHeight, cutout.bottom + dp(6));
         } else {
-            left = screenW - dp(46) - dotSize;
-            centerY = height / 2;
+            baseLeft = screenW - dp(46) - box;
+            baseCenterY = barH / 2;
         }
-        left = Math.max(0, Math.min(screenW - dotSize, left));
 
-        overlayParams.height = height;
+        int offsetXPx = Math.round(prefs.offsetX * density);
+        int offsetYPx = Math.round(prefs.offsetY * density);
+        int windowH = baseHeight + Math.max(0, offsetYPx) + dp(8);
+
+        int left = baseLeft + offsetXPx;
+        int top = baseCenterY - box / 2 + offsetYPx;
+        left = Math.max(0, Math.min(screenW - box, left));
+        top = Math.max(0, Math.min(windowH - box, top));
+
+        overlayParams.height = windowH;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dotView.getLayoutParams();
-        lp.width = dotSize;
-        lp.height = dotSize;
+        lp.width = box;
+        lp.height = box;
         lp.leftMargin = left;
-        lp.topMargin = Math.max(0, centerY - dotSize / 2);
+        lp.topMargin = top;
         dotView.setLayoutParams(lp);
 
-        try {
-            windowManager.updateViewLayout(overlay, overlayParams);
-        } catch (Exception ignored) {
+        if (overlayAttached) {
+            try {
+                windowManager.updateViewLayout(overlay, overlayParams);
+            } catch (Exception ignored) {
+            }
         }
-    }
-
-    private int overlayHeightPx() {
-        return Math.max(dp(26), statusBarHeightPx());
     }
 
     private Rect readCutoutBounds() {
@@ -438,6 +468,7 @@ public class DottedService extends AccessibilityService {
         if (tornDown) return;
         tornDown = true;
         isRunning = false;
+        overlayAttached = false;
         mainHandler.removeCallbacksAndMessages(null);
 
         try {

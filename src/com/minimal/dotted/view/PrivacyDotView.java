@@ -9,7 +9,7 @@ import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
 
 /**
- * The access dot itself: a small filled circle that cross-fades between the iOS
+ * The access dot itself: a small filled circle that cross-fades between the
  * privacy colours and breathes gently while active.
  */
 public class PrivacyDotView extends View {
@@ -27,6 +27,7 @@ public class PrivacyDotView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final ArgbEvaluator argb = new ArgbEvaluator();
     private final float density;
+    private final int[] palette = {0, COLOR_MIC, COLOR_CAM, COLOR_REC, COLOR_LOC};
 
     private int state = STATE_OFF;
     private int currentColor = COLOR_CAM;
@@ -48,10 +49,19 @@ public class PrivacyDotView extends View {
     }
 
     public void setDotRadiusDp(float radiusDp) {
-        if (Math.abs(dotRadiusDp - radiusDp) > 0.01f) {
+        if (Math.abs(dotRadiusDp - radiusDp) > 0.001f) {
             dotRadiusDp = radiusDp;
             invalidate();
         }
+    }
+
+    /** Sets the resolved colour used when this state is active. */
+    public void setStateColor(int state, int color) {
+        if (state < STATE_MIC || state > STATE_LOC) return;
+        int resolved = 0xFF000000 | (color & 0x00FFFFFF);
+        if (palette[state] == resolved) return;
+        palette[state] = resolved;
+        if (state == this.state) animateToColor(resolved);
     }
 
     public void setAnimationsEnabled(boolean enabled) {
@@ -59,7 +69,8 @@ public class PrivacyDotView extends View {
         animationsEnabled = enabled;
         if (!enabled) {
             if (colorAnim != null) colorAnim.cancel();
-            if (state != STATE_OFF) currentColor = colorFor(state);
+            if (state != STATE_OFF) currentColor = palette[state];
+            breathAlpha = 1f;
         }
         updateBreathLoop();
         invalidate();
@@ -71,42 +82,44 @@ public class PrivacyDotView extends View {
         state = newState;
 
         if (newState != STATE_OFF) {
-            int targetColor = colorFor(newState);
-            if (oldState == STATE_OFF || !animationsEnabled) {
+            int targetColor = palette[newState];
+            if (oldState == STATE_OFF) {
+                breathAlpha = 1f;
+            }
+            if (oldState == STATE_OFF || !animationsEnabled || !isAttachedToWindow()) {
                 if (colorAnim != null) colorAnim.cancel();
                 currentColor = targetColor;
             } else {
-                if (colorAnim != null) colorAnim.cancel();
-                colorAnim = ValueAnimator.ofObject(argb, currentColor, targetColor);
-                colorAnim.setDuration(280);
-                colorAnim.setInterpolator(SpringEase.SMOOTH);
-                colorAnim.addUpdateListener(a -> {
-                    currentColor = (int) a.getAnimatedValue();
-                    invalidate();
-                });
-                colorAnim.start();
+                animateToColor(targetColor);
             }
         }
         updateBreathLoop();
         invalidate();
     }
 
-    private static int colorFor(int s) {
-        switch (s) {
-            case STATE_MIC: return COLOR_MIC;
-            case STATE_CAM: return COLOR_CAM;
-            case STATE_REC: return COLOR_REC;
-            case STATE_LOC: return COLOR_LOC;
-            default: return COLOR_CAM;
+    private void animateToColor(int target) {
+        if (colorAnim != null) colorAnim.cancel();
+        if (!animationsEnabled || !isAttachedToWindow()) {
+            currentColor = target;
+            invalidate();
+            return;
         }
+        colorAnim = ValueAnimator.ofObject(argb, currentColor, target);
+        colorAnim.setDuration(320);
+        colorAnim.setInterpolator(SpringEase.SMOOTH);
+        colorAnim.addUpdateListener(a -> {
+            currentColor = (int) a.getAnimatedValue();
+            invalidate();
+        });
+        colorAnim.start();
     }
 
     private void updateBreathLoop() {
         boolean want = state != STATE_OFF && animationsEnabled && isAttachedToWindow();
         if (want) {
             if (breathAnim == null || !breathAnim.isRunning()) {
-                breathAnim = ValueAnimator.ofFloat(1.0f, 0.72f);
-                breathAnim.setDuration(1800);
+                breathAnim = ValueAnimator.ofFloat(1.0f, 0.80f);
+                breathAnim.setDuration(2200);
                 breathAnim.setRepeatCount(ValueAnimator.INFINITE);
                 breathAnim.setRepeatMode(ValueAnimator.REVERSE);
                 breathAnim.setInterpolator(new AccelerateDecelerateInterpolator());
@@ -121,7 +134,8 @@ public class PrivacyDotView extends View {
                 breathAnim.cancel();
                 breathAnim = null;
             }
-            breathAlpha = 1f;
+            // Keep the current breathAlpha so fade-out starts smoothly; it is
+            // reset when a new active state appears or animations are disabled.
         }
     }
 
@@ -139,11 +153,12 @@ public class PrivacyDotView extends View {
             breathAnim = null;
         }
         if (colorAnim != null) colorAnim.cancel();
+        breathAlpha = 1f;
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int size = Math.max(1, Math.round(20f * density));
+        int size = Math.max(1, Math.round(24f * density));
         setMeasuredDimension(
                 resolveSize(size, widthMeasureSpec),
                 resolveSize(size, heightMeasureSpec));
