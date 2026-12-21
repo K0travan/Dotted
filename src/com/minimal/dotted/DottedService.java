@@ -1,5 +1,6 @@
 package com.minimal.dotted;
 
+import android.Manifest;
 import android.accessibilityservice.AccessibilityService;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -215,7 +216,7 @@ public class DottedService extends AccessibilityService {
 
     private void ensureGnssCallback() {
         if (gnssCallback != null || locationManager == null) return;
-        if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 != PackageManager.PERMISSION_GRANTED) {
             return;
         }

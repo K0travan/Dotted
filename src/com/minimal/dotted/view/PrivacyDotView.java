@@ -44,10 +44,6 @@ public class PrivacyDotView extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    public int getPrivacyState() {
-        return state;
-    }
-
     public void setDotRadiusDp(float radiusDp) {
         if (Math.abs(dotRadiusDp - radiusDp) > 0.001f) {
             dotRadiusDp = radiusDp;

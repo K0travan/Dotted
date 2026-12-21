@@ -75,7 +75,6 @@ public class MainActivity extends Activity {
     private TextView accStatus;
     private TextView locStatus;
     private TextView batteryStatus;
-    private TextView oemFooter;
 
     private final PrivacyDotView[] legendDots = new PrivacyDotView[4];
     private final PrivacyDotView[] colorDots = new PrivacyDotView[4];
@@ -219,7 +218,7 @@ public class MainActivity extends Activity {
         LinearLayout permsCard = makeCard();
 
         accStatus = makeText("Off", 12, cSub, true);
-        permsCard.addView(makePermissionRow(
+        permsCard.addView(makeActionRow(
                 "Accessibility Service",
                 "Required to draw the dot above other apps",
                 accStatus,
@@ -228,7 +227,7 @@ public class MainActivity extends Activity {
         addDivider(permsCard);
 
         locStatus = makeText("Off", 12, cSub, true);
-        permsCard.addView(makePermissionRow(
+        permsCard.addView(makeActionRow(
                 "Precise Location",
                 "Optional — shows when GPS is in use",
                 locStatus,
@@ -236,36 +235,22 @@ public class MainActivity extends Activity {
 
         root.addView(permsCard);
 
-        TextView permFooter = makeText(
-                "Dotted uses Accessibility only to draw the dot. It cannot read screen content, text or passwords.",
-                12, cSub, false);
-        permFooter.setPadding(dp(4), dp(7), dp(4), 0);
-        permFooter.setLineSpacing(dp(1.5f), 1f);
-        root.addView(permFooter);
+        addFooter(root, "Dotted uses Accessibility only to draw the dot. It cannot read screen content, text or passwords.");
 
         // ===== Colour legend =====
         addSectionLabel(root, "WHAT THE COLOURS MEAN");
 
         LinearLayout legendCard = makeCard();
-        addLegendRow(legendCard, 0, PrivacyDotView.STATE_MIC,
-                "Orange — Microphone", "An app is recording audio.");
+        addLegendRow(legendCard, 0, "Orange — Microphone", "An app is recording audio.");
         addDivider(legendCard);
-        addLegendRow(legendCard, 1, PrivacyDotView.STATE_CAM,
-                "Green — Camera", "An app is using the camera.");
+        addLegendRow(legendCard, 1, "Green — Camera", "An app is using the camera.");
         addDivider(legendCard);
-        addLegendRow(legendCard, 2, PrivacyDotView.STATE_REC,
-                "Red — Screen Recording", "Your screen is being recorded or cast.");
+        addLegendRow(legendCard, 2, "Red — Screen Recording", "Your screen is being recorded or cast.");
         addDivider(legendCard);
-        addLegendRow(legendCard, 3, PrivacyDotView.STATE_LOC,
-                "Blue — Location", "An app is actively using GPS.");
+        addLegendRow(legendCard, 3, "Blue — Location", "An app is actively using GPS.");
         root.addView(legendCard);
 
-        TextView legendFooter = makeText(
-                "Only one dot shows at a time, in this order: camera, microphone, screen recording, location.",
-                12, cSub, false);
-        legendFooter.setPadding(dp(4), dp(7), dp(4), 0);
-        legendFooter.setLineSpacing(dp(1.5f), 1f);
-        root.addView(legendFooter);
+        addFooter(root, "Only one dot shows at a time, in this order: camera, microphone, screen recording, location.");
 
         // ===== Dot colours =====
         addSectionLabel(root, "DOT COLOURS");
@@ -278,12 +263,7 @@ public class MainActivity extends Activity {
         }
         root.addView(colorCard);
 
-        TextView colorFooter = makeText(
-                "Tap a colour to mix your own RGB values. The tint slider below the colour controls saturation — lower is pastel, higher is vivid.",
-                12, cSub, false);
-        colorFooter.setPadding(dp(4), dp(7), dp(4), 0);
-        colorFooter.setLineSpacing(dp(1.5f), 1f);
-        root.addView(colorFooter);
+        addFooter(root, "Tap a colour to mix your own RGB values. The tint slider below the colour controls saturation — lower is pastel, higher is vivid.");
 
         // ===== Position & size =====
         addSectionLabel(root, "POSITION & SIZE");
@@ -341,12 +321,7 @@ public class MainActivity extends Activity {
 
         root.addView(appearanceCard);
 
-        TextView appearanceFooter = makeText(
-                "Offsets are measured from the dot's default spot — beside the camera cutout, or the top-right corner when there is no cutout.",
-                12, cSub, false);
-        appearanceFooter.setPadding(dp(4), dp(7), dp(4), 0);
-        appearanceFooter.setLineSpacing(dp(1.5f), 1f);
-        root.addView(appearanceFooter);
+        addFooter(root, "Offsets are measured from the dot's default spot — beside the camera cutout, or the top-right corner when there is no cutout.");
 
         // ===== Keep alive =====
         String brand = detectOemBrand();
@@ -355,7 +330,7 @@ public class MainActivity extends Activity {
         LinearLayout keepCard = makeCard();
 
         batteryStatus = makeText("Optimized", 12, cSub, true);
-        keepCard.addView(makePermissionRow(
+        keepCard.addView(makeActionRow(
                 "Battery Optimization",
                 "Allow Dotted to run without background limits",
                 batteryStatus,
@@ -366,6 +341,7 @@ public class MainActivity extends Activity {
         keepCard.addView(makeActionRow(
                 "Autostart / Background Activity",
                 "Open " + brand + " startup controls",
+                null,
                 v -> openOemAutostartSettings()));
 
         addDivider(keepCard);
@@ -373,14 +349,12 @@ public class MainActivity extends Activity {
         keepCard.addView(makeActionRow(
                 "App Info",
                 "Battery → Unrestricted for Dotted",
+                null,
                 v -> openAppInfoSettings()));
 
         root.addView(keepCard);
 
-        oemFooter = makeText(getOemInstructions(brand), 12, cSub, false);
-        oemFooter.setPadding(dp(4), dp(7), dp(4), 0);
-        oemFooter.setLineSpacing(dp(1.5f), 1f);
-        root.addView(oemFooter);
+        addFooter(root, getOemInstructions(brand));
 
         root.addView(space(24));
         TextView privacyNote = makeText(
@@ -390,6 +364,13 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         return scroll;
+    }
+
+    private void addFooter(LinearLayout root, String text) {
+        TextView footer = makeText(text, 12, cSub, false);
+        footer.setPadding(dp(4), dp(7), dp(4), 0);
+        footer.setLineSpacing(dp(1.5f), 1f);
+        root.addView(footer);
     }
 
     private void addSectionLabel(LinearLayout root, String text) {
@@ -440,8 +421,8 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private LinearLayout makePermissionRow(String title, String sub, TextView status,
-                                           View.OnClickListener click) {
+    private LinearLayout makeActionRow(String title, String sub, TextView status,
+                                       View.OnClickListener click) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -455,7 +436,7 @@ public class MainActivity extends Activity {
         col.addView(makeText(title, 15, cText, false));
         col.addView(makeText(sub, 12, cSub, false));
         row.addView(col);
-        row.addView(status);
+        if (status != null) row.addView(status);
 
         TextView chev = makeText("›", 20, cSub, false);
         LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(
@@ -467,33 +448,8 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private LinearLayout makeActionRow(String title, String sub, View.OnClickListener click) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(12), dp(12), dp(12));
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(0, 0, dp(10), 0);
-        col.setLayoutParams(new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        col.addView(makeText(title, 15, cText, false));
-        col.addView(makeText(sub, 12, cSub, false));
-
-        row.addView(col);
-
-        TextView chev = makeText("›", 20, cSub, false);
-        LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        chevLp.leftMargin = dp(7);
-        row.addView(chev, chevLp);
-
-        row.setOnClickListener(click);
-        return row;
-    }
-
-    private void addLegendRow(LinearLayout card, int index, int state, String title, String sub) {
+    private void addLegendRow(LinearLayout card, int index, String title, String sub) {
+        int state = index + 1;
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -587,7 +543,7 @@ public class MainActivity extends Activity {
         slp.topMargin = dp(2);
         row.addView(slider, slp);
 
-        SliderRow sr = new SliderRow(row, slider, valueView, format);
+        SliderRow sr = new SliderRow(slider, valueView, format);
         slider.setListener((s, value, fromUser) -> {
             sr.valueView.setText(sr.format.format(value));
             if (fromUser && onChange != null) onChange.onChanged(value);
@@ -598,13 +554,11 @@ public class MainActivity extends Activity {
     }
 
     private static final class SliderRow {
-        final LinearLayout row;
         final IosSlider slider;
         final TextView valueView;
         final IntFormat format;
 
-        SliderRow(LinearLayout row, IosSlider slider, TextView valueView, IntFormat format) {
-            this.row = row;
+        SliderRow(IosSlider slider, TextView valueView, IntFormat format) {
             this.slider = slider;
             this.valueView = valueView;
             this.format = format;
@@ -745,11 +699,7 @@ public class MainActivity extends Activity {
 
         apply.run();
 
-        int dialogTheme = darkMode
-                ? android.R.style.Theme_DeviceDefault_Dialog_Alert
-                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
-
-        AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme)
+        AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(titles[index] + " Colour")
                 .setView(content)
                 .setPositiveButton("Done", null)
@@ -870,16 +820,19 @@ public class MainActivity extends Activity {
     }
 
     private void showAccessibilityDialog() {
-        int dialogTheme = darkMode
-                ? android.R.style.Theme_DeviceDefault_Dialog_Alert
-                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
-        new AlertDialog.Builder(this, dialogTheme)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle("Enable Dotted")
                 .setMessage("Android requires the Accessibility service so Dotted can draw the dot above other apps.\n\n"
                         + "Dotted only draws the dot. It cannot read screen content, text or passwords.")
                 .setPositiveButton("Open Settings", (d, w) -> openAccessibilitySettings())
                 .setNegativeButton("Not Now", null)
                 .show();
+    }
+
+    private int dialogTheme() {
+        return darkMode
+                ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
     }
 
     private void openAccessibilitySettings() {
@@ -1129,7 +1082,7 @@ public class MainActivity extends Activity {
         private final int min;
         private final int max;
         private int value;
-        private int activeColor;
+        private final int activeColor;
         private final int inactiveColor;
         private final float density;
         private SliderListener listener;
@@ -1158,11 +1111,6 @@ public class MainActivity extends Activity {
 
         int getValue() {
             return value;
-        }
-
-        void setActiveColor(int color) {
-            this.activeColor = color;
-            invalidate();
         }
 
         void setValue(int value) {
@@ -1231,7 +1179,7 @@ public class MainActivity extends Activity {
             switch (action) {
                 case MotionEvent.ACTION_DOWN:
                     tracking = true;
-                    setParentIntercept(false);
+                    requestParentDisallowIntercept(true);
                     updateFromX(event.getX());
                     return true;
                 case MotionEvent.ACTION_MOVE:
@@ -1241,16 +1189,16 @@ public class MainActivity extends Activity {
                 case MotionEvent.ACTION_CANCEL:
                     if (tracking) updateFromX(event.getX());
                     tracking = false;
-                    setParentIntercept(true);
+                    requestParentDisallowIntercept(false);
                     return true;
                 default:
                     return super.onTouchEvent(event);
             }
         }
 
-        private void setParentIntercept(boolean allow) {
+        private void requestParentDisallowIntercept(boolean disallow) {
             ViewParent p = getParent();
-            if (p != null) p.requestDisallowInterceptTouchEvent(!allow);
+            if (p != null) p.requestDisallowInterceptTouchEvent(disallow);
         }
     }
 
