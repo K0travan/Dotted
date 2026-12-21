@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
 
     private final PrivacyDotView[] legendDots = new PrivacyDotView[4];
     private final PrivacyDotView[] colorDots = new PrivacyDotView[4];
+    private final PrivacyDotView[] previewDots = new PrivacyDotView[4];
     private final TextView[] colorSubs = new TextView[4];
 
     private SliderRow offsetXRow;
@@ -248,9 +249,13 @@ public class MainActivity extends Activity {
         addLegendRow(legendCard, 2, "Red — Screen Recording", "Your screen is being recorded or cast.");
         addDivider(legendCard);
         addLegendRow(legendCard, 3, "Blue — Location", "An app is actively using GPS.");
+        addDivider(legendCard);
+        legendCard.addView(makePreviewButtonRow());
         root.addView(legendCard);
 
-        addFooter(root, "Only one dot shows at a time, in this order: camera, microphone, screen recording, location.");
+        addFooter(root, "Only one dot shows at a time, in this order: camera, microphone, screen recording, location. "
+                + "Tap a preview button to show each dot for "
+                + (DottedService.PREVIEW_DURATION_MS / 1000) + " seconds.");
 
         // ===== Dot colours =====
         addSectionLabel(root, "DOT COLOURS");
@@ -476,6 +481,59 @@ public class MainActivity extends Activity {
         card.addView(row);
     }
 
+    private LinearLayout makePreviewButtonRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(9), dp(10), dp(9));
+
+        String[] labels = {"Mic", "Camera", "Screen", "Location"};
+        for (int i = 0; i < 4; i++) {
+            final int index = i;
+            LinearLayout btn = new LinearLayout(this);
+            btn.setOrientation(LinearLayout.VERTICAL);
+            btn.setGravity(Gravity.CENTER);
+            btn.setPadding(dp(4), dp(8), dp(4), dp(7));
+            btn.setBackground(roundRect(darkMode ? 0xFF2C2C2E : 0xFFF2F2F7, Color.TRANSPARENT, 10));
+
+            int state = i + 1;
+            PrivacyDotView dot = new PrivacyDotView(this);
+            dot.setAnimationsEnabled(false);
+            dot.setDotRadiusDp(4f);
+            dot.setStateColor(state, Prefs.resolvedColor(prefs.baseColors, prefs.tints, i));
+            dot.setPrivacyState(state);
+            previewDots[i] = dot;
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+            dotLp.bottomMargin = dp(3);
+            btn.addView(dot, dotLp);
+
+            TextView label = makeText(labels[i], 11, cText, false);
+            label.setSingleLine(true);
+            btn.addView(label);
+
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) blp.leftMargin = dp(6);
+            row.addView(btn, blp);
+
+            btn.setContentDescription("Preview " + labels[i] + " dot");
+            btn.setOnClickListener(v -> previewDot(index));
+        }
+        return row;
+    }
+
+    private void previewDot(int index) {
+        if (!DottedService.isRunning) {
+            Toast.makeText(this, "Enable Accessibility Service to preview dots",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(DottedService.ACTION_PREVIEW);
+        intent.setPackage(getPackageName());
+        intent.putExtra(DottedService.EXTRA_PREVIEW_STATE, index + 1);
+        sendBroadcast(intent);
+    }
+
     private void addColorRow(LinearLayout card, int index, String title) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -581,6 +639,9 @@ public class MainActivity extends Activity {
             }
             if (colorDots[i] != null) {
                 colorDots[i].setStateColor(state, resolved);
+            }
+            if (previewDots[i] != null) {
+                previewDots[i].setStateColor(state, resolved);
             }
             if (colorSubs[i] != null) {
                 int hex = prefs.baseColors[i] & 0x00FFFFFF;

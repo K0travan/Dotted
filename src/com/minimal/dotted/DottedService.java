@@ -48,8 +48,16 @@ import java.util.Set;
 public class DottedService extends AccessibilityService {
     public static volatile boolean isRunning = false;
 
+    public static final String ACTION_PREVIEW = "com.minimal.dotted.PREVIEW_DOT";
+    public static final String EXTRA_PREVIEW_STATE = "preview_state";
+    public static final long PREVIEW_DURATION_MS = 3000L;
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Set<String> activeCameras = new HashSet<>();
+    private final Runnable previewTimeout = () -> {
+        previewState = PrivacyDotView.STATE_OFF;
+        updateDot();
+    };
 
     private WindowManager windowManager;
     private FrameLayout overlay;
@@ -77,6 +85,7 @@ public class DottedService extends AccessibilityService {
     private boolean micActive = false;
     private boolean screenRecording = false;
     private boolean gnssActive = false;
+    private int previewState = PrivacyDotView.STATE_OFF;
     private int dotState = PrivacyDotView.STATE_OFF;
 
     @Override
@@ -107,10 +116,16 @@ public class DottedService extends AccessibilityService {
         settingsReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                onSettingsChanged();
+                String action = intent != null ? intent.getAction() : null;
+                if (ACTION_PREVIEW.equals(action)) {
+                    showPreview(intent.getIntExtra(EXTRA_PREVIEW_STATE, PrivacyDotView.STATE_OFF));
+                } else {
+                    onSettingsChanged();
+                }
             }
         };
         IntentFilter filter = new IntentFilter(Prefs.ACTION_SETTINGS_CHANGED);
+        filter.addAction(ACTION_PREVIEW);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(settingsReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -274,7 +289,16 @@ public class DottedService extends AccessibilityService {
         return false;
     }
 
+    private void showPreview(int state) {
+        if (state < PrivacyDotView.STATE_MIC || state > PrivacyDotView.STATE_LOC) return;
+        previewState = state;
+        mainHandler.removeCallbacks(previewTimeout);
+        mainHandler.postDelayed(previewTimeout, PREVIEW_DURATION_MS);
+        updateDot();
+    }
+
     private int computeState() {
+        if (previewState != PrivacyDotView.STATE_OFF) return previewState;
         if (!prefs.enabled) return PrivacyDotView.STATE_OFF;
         if (!activeCameras.isEmpty()) return PrivacyDotView.STATE_CAM;
         if (micActive) return PrivacyDotView.STATE_MIC;
@@ -470,6 +494,7 @@ public class DottedService extends AccessibilityService {
         tornDown = true;
         isRunning = false;
         overlayAttached = false;
+        previewState = PrivacyDotView.STATE_OFF;
         mainHandler.removeCallbacksAndMessages(null);
 
         try {
